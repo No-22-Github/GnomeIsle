@@ -7,6 +7,7 @@ export class RightIsland {
     constructor(metrics = DEFAULT_LAYOUT_METRICS) {
         this._metrics = metrics;
         this._nativeIndicatorsActor = null;
+        this._appearanceStyles = null;
 
         this.actor = new St.Widget({
             style_class: 'gnomeisle-right-hitbox',
@@ -65,6 +66,8 @@ export class RightIsland {
         this._content.add_child(this._panelContext);
         this.actor.add_child(this._bubble);
         this.actor.add_child(this._content);
+
+        this.actor.connect('notify::hover', () => this._syncAppearance());
     }
 
     getWidth() {
@@ -96,5 +99,21 @@ export class RightIsland {
             parent.remove_child(actor);
 
         this._nativeIndicatorsActor = null;
+    }
+
+    setAppearance(styles) {
+        this._appearanceStyles = styles;
+        this._syncAppearance();
+    }
+
+    _syncAppearance() {
+        if (!this._appearanceStyles)
+            return;
+
+        const bubbleStyle = this.actor.hover
+            ? this._appearanceStyles.islandHoverStyle
+            : this._appearanceStyles.islandStyle;
+
+        this._bubble.style = `min-height: ${this._metrics.islandVisualHeight}px; border-radius: ${this._metrics.islandBorderRadius}px; ${bubbleStyle}`;
     }
 }

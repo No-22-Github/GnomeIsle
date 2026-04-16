@@ -9,6 +9,7 @@
 - 播放媒体时通过 MPRIS 显示曲目信息
 - 流畅的过渡动画
 - 启用/禁用时自动隐藏/恢复原面板
+- 支持扩展设置：背景透明度、黑白主题色
 
 ## 安装
 
@@ -25,6 +26,11 @@ chmod +x install.sh
 gnome-extensions enable gnomeisle@no22.dev
 ```
 
+安装后可在“扩展”应用里打开本扩展的设置页，当前支持：
+
+- `Background opacity`：`0-100`
+- `Theme color`：`Black` / `White`
+
 ## 目录结构
 
 ```
@@ -38,4 +44,3 @@ src/
   ui/                 — 动画和运动控制
 stylesheet.css        — 样式
 ```
-

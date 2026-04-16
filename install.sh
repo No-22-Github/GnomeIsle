@@ -16,6 +16,7 @@ if ! command -v gnome-extensions >/dev/null 2>&1; then
 fi
 
 UUID="$(sed -n 's/.*"uuid":[[:space:]]*"\([^"]*\)".*/\1/p' "${METADATA_FILE}" | head -n 1)"
+SETTINGS_SCHEMA="$(sed -n 's/.*"settings-schema":[[:space:]]*"\([^"]*\)".*/\1/p' "${METADATA_FILE}" | head -n 1)"
 
 if [[ -z "${UUID}" ]]; then
     echo "Failed to read extension UUID from metadata.json" >&2
@@ -23,6 +24,7 @@ if [[ -z "${UUID}" ]]; then
 fi
 
 TARGET_DIR="${HOME}/.local/share/gnome-shell/extensions/${UUID}"
+TARGET_PARENT_DIR="$(dirname "${TARGET_DIR}")"
 
 usage() {
     cat <<EOF
@@ -34,6 +36,55 @@ Options:
   --restart-shell  Try to restart GNOME Shell after install.
   --help           Show this help text.
 EOF
+}
+
+log() {
+    echo "[install] $*"
+}
+
+fail() {
+    echo "[install] $*" >&2
+    exit 1
+}
+
+has_settings_schema() {
+    [[ -n "${SETTINGS_SCHEMA}" ]]
+}
+
+compile_schemas_if_needed() {
+    local schema_dir="$1"
+
+    if [[ ! -d "${schema_dir}" ]]; then
+        if has_settings_schema; then
+            fail "settings-schema is declared in metadata.json, but ${schema_dir} does not exist"
+        fi
+
+        return 0
+    fi
+
+    if ! command -v glib-compile-schemas >/dev/null 2>&1; then
+        fail "glib-compile-schemas command not found; required because this extension declares a settings schema"
+    fi
+
+    glib-compile-schemas --strict "${schema_dir}"
+
+    if [[ ! -f "${schema_dir}/gschemas.compiled" ]]; then
+        fail "schema compilation did not produce ${schema_dir}/gschemas.compiled"
+    fi
+
+    log "Compiled schemas in ${schema_dir}"
+}
+
+validate_installation() {
+    local schema_dir="$1"
+
+    [[ -e "${TARGET_DIR}/metadata.json" ]] || fail "install incomplete: metadata.json missing in ${TARGET_DIR}"
+    [[ -e "${TARGET_DIR}/extension.js" ]] || fail "install incomplete: extension.js missing in ${TARGET_DIR}"
+
+    if has_settings_schema; then
+        [[ -d "${schema_dir}" ]] || fail "install incomplete: schemas directory missing in ${schema_dir}"
+        [[ -f "${schema_dir}/gschemas.compiled" ]] || fail "install incomplete: ${schema_dir}/gschemas.compiled missing"
+    fi
 }
 
 is_extension_visible() {
@@ -67,7 +118,7 @@ for arg in "$@"; do
     esac
 done
 
-mkdir -p "$(dirname "${TARGET_DIR}")"
+mkdir -p "${TARGET_PARENT_DIR}"
 
 if [[ -L "${TARGET_DIR}" || -d "${TARGET_DIR}" ]]; then
     rm -rf "${TARGET_DIR}"
@@ -75,7 +126,7 @@ fi
 
 if [[ "${LINK_MODE}" -eq 1 ]]; then
     ln -s "${SCRIPT_DIR}" "${TARGET_DIR}"
-    echo "Linked ${SCRIPT_DIR} -> ${TARGET_DIR}"
+    log "Linked ${SCRIPT_DIR} -> ${TARGET_DIR}"
 else
     mkdir -p "${TARGET_DIR}"
 
@@ -83,7 +134,7 @@ else
         rel_path="${path#"${SCRIPT_DIR}/"}"
 
         case "${rel_path}" in
-            .git|.git/*)
+            .git|.git/*|.codex|.codex/*|.claude|.claude/*)
                 continue
                 ;;
         esac
@@ -100,31 +151,39 @@ else
         fi
     done < <(find "${SCRIPT_DIR}" -mindepth 1 -print0)
 
-    echo "Installed files to ${TARGET_DIR}"
+    log "Installed files to ${TARGET_DIR}"
 fi
+
+SCHEMA_DIR="${TARGET_DIR}/schemas"
+if [[ "${LINK_MODE}" -eq 1 ]]; then
+    SCHEMA_DIR="${SCRIPT_DIR}/schemas"
+fi
+
+compile_schemas_if_needed "${SCHEMA_DIR}"
+validate_installation "${SCHEMA_DIR}"
 
 if [[ "${ENABLE_AFTER_INSTALL}" -eq 1 ]]; then
     if is_extension_visible; then
         gnome-extensions enable "${UUID}"
-        echo "Enabled ${UUID}"
+        log "Enabled ${UUID}"
     else
-        echo "Installed ${UUID}, but GNOME Shell has not indexed it yet." >&2
+        echo "[install] Installed ${UUID}, but GNOME Shell has not indexed it yet." >&2
         if [[ "${XDG_SESSION_TYPE:-}" == "wayland" ]]; then
-            echo "On Wayland, log out and back in once, then run: gnome-extensions enable ${UUID}" >&2
+            echo "[install] On Wayland, log out and back in once, then run: gnome-extensions enable ${UUID}" >&2
         else
-            echo "Restart GNOME Shell or log out and back in, then run: gnome-extensions enable ${UUID}" >&2
+            echo "[install] Restart GNOME Shell or log out and back in, then run: gnome-extensions enable ${UUID}" >&2
         fi
     fi
 fi
 
 if [[ "${RESTART_SHELL}" -eq 1 ]]; then
     if [[ "${XDG_SESSION_TYPE:-}" == "wayland" ]]; then
-        echo "Skipping GNOME Shell restart on Wayland. Log out and back in to reload the shell." >&2
+        echo "[install] Skipping GNOME Shell restart on Wayland. Log out and back in to reload the shell." >&2
     else
         busctl --user call org.gnome.Shell /org/gnome/Shell org.gnome.Shell Eval s 'Meta.restart("GnomeIsle install.sh")' >/dev/null
-        echo "Requested GNOME Shell restart"
+        log "Requested GNOME Shell restart"
     fi
 fi
 
-echo "Extension UUID: ${UUID}"
-echo "Install target: ${TARGET_DIR}"
+log "Extension UUID: ${UUID}"
+log "Install target: ${TARGET_DIR}"

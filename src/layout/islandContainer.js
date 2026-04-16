@@ -48,6 +48,13 @@ export class IslandContainer {
         this._isIntroPrepared = false;
     }
 
+    setAppearance(styles) {
+        this.actor.style = `${styles.shellStyle} padding: 0 ${this._metrics.containerHorizontalInset}px;`;
+        this._leftIsland.setAppearance(styles);
+        this._centerIsland.setAppearance(styles);
+        this._rightIsland.setAppearance(styles);
+    }
+
     setWidth(width) {
         this._width = Math.max(0, width);
         this.actor.set_size(this._width, this._metrics.topBarHeight);

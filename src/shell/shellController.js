@@ -7,8 +7,10 @@ import {TopBackdrop} from '../layout/topBackdrop.js';
 import {ClockService} from '../services/clockService.js';
 import {MediaService} from '../services/mediaService.js';
 import {NotificationService} from '../services/notificationService.js';
+import {buildAppearanceStyles, readAppearanceSettings} from '../settings/appearance.js';
 import {IslandStateMachine} from '../state/islandStateMachine.js';
 import {MonitorManager} from './monitorManager.js';
+import {OverviewHotCorner} from './overviewHotCorner.js';
 import {PanelVisibilityController} from './panelVisibility.js';
 
 const MEDIA_PEEK_DURATION_MS = 2600;
@@ -17,7 +19,9 @@ const MEDIA_EXPANDED_IDLE_MS = 2200;
 const MEDIA_SWITCH_HOLD_MS = 2400;
 
 export class ShellController {
-    constructor() {
+    constructor(extension) {
+        this._extension = extension;
+        this._settings = this._extension.getSettings();
         this._panelVisibility = new PanelVisibilityController();
         this._monitorManager = new MonitorManager(monitor => this._syncLayout(monitor));
         this._clockService = new ClockService();
@@ -25,6 +29,7 @@ export class ShellController {
         this._notificationService = new NotificationService();
         this._stateMachine = new IslandStateMachine();
         this._layoutMetrics = DEFAULT_LAYOUT_METRICS;
+        this._overviewHotCorner = new OverviewHotCorner();
         this._backdrop = null;
         this._container = null;
         this._unsubscribeClock = null;
@@ -50,6 +55,7 @@ export class ShellController {
         this._nativeRightIndicatorsParent = null;
         this._nativeRightIndicatorsNextSibling = null;
         this._nativeRightIndicatorsSignalIds = [];
+        this._appearanceChangedId = null;
         this._enabled = false;
     }
 
@@ -72,19 +78,32 @@ export class ShellController {
                 onCenterMediaNext: () => this._nextMediaTrack(),
             });
             this._backdrop.setContent(this._container.actor);
+            this._applyAppearance();
 
             Main.layoutManager.addChrome(this._backdrop.actor, {
                 affectsStruts: true,
                 trackFullscreen: true,
             });
+            Main.layoutManager.addChrome(this._overviewHotCorner.actor, {
+                trackFullscreen: true,
+            });
+            for (const ripple of this._overviewHotCorner.getRippleActors()) {
+                Main.layoutManager.addChrome(ripple, {
+                    trackFullscreen: true,
+                });
+                Main.uiGroup.set_child_above_sibling(ripple, null);
+            }
 
             if (Main.layoutManager.panelBox?.get_parent())
                 Main.uiGroup.set_child_above_sibling(this._backdrop.actor, Main.layoutManager.panelBox);
+
+            Main.uiGroup.set_child_above_sibling(this._overviewHotCorner.actor, null);
 
             this._attachNativeLeftIndicators();
             this._attachNativeCenterMenuAnchor();
             this._attachNativeRightIndicators();
             this._bindServices();
+            this._bindSettings();
             this._clockService.start();
             this._mediaService.start();
             this._notificationService.start();
@@ -113,6 +132,7 @@ export class ShellController {
             return;
 
         this._backdrop.setMonitor(monitor);
+        this._overviewHotCorner.setMonitor(monitor);
         this._container.setWidth(monitor.width - 20);
         this._renderCenterState();
         this._scheduleIntro();
@@ -189,6 +209,31 @@ export class ShellController {
             this._stateMachine.setNotificationState(state);
             this._renderCenterState();
         });
+    }
+
+    _bindSettings() {
+        this._unbindSettings();
+        this._appearanceChangedId = this._settings.connect('changed', () => {
+            this._applyAppearance();
+        });
+    }
+
+    _unbindSettings() {
+        if (!this._appearanceChangedId)
+            return;
+
+        this._settings.disconnect(this._appearanceChangedId);
+        this._appearanceChangedId = null;
+    }
+
+    _applyAppearance() {
+        const styles = buildAppearanceStyles(
+            readAppearanceSettings(this._settings),
+            this._layoutMetrics
+        );
+
+        this._backdrop?.setAppearance(styles);
+        this._container?.setAppearance(styles);
     }
 
     _renderCenterState() {
@@ -727,6 +772,7 @@ export class ShellController {
         this._clockService.stop();
         this._mediaService.stop();
         this._notificationService.stop();
+        this._unbindSettings();
         this._syncNotificationBannerPolicy({visible: false});
         this._unsubscribeClock?.();
         this._unsubscribeClock = null;
@@ -743,6 +789,8 @@ export class ShellController {
 
         this._destroyActor(this._backdrop?.actor);
         this._backdrop = null;
+        this._overviewHotCorner?.destroy();
+        this._overviewHotCorner = new OverviewHotCorner();
 
         this._panelVisibility.restore();
         this._enabled = false;

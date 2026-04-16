@@ -4,7 +4,7 @@ import {ShellController} from './src/shell/shellController.js';
 
 export default class GnomeIsleExtension extends Extension {
     enable() {
-        this._shellController = new ShellController();
+        this._shellController = new ShellController(this);
         this._shellController.enable();
     }
 

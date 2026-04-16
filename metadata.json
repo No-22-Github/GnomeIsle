@@ -2,6 +2,7 @@
   "uuid": "gnomeisle@no22.dev",
   "name": "GnomeIsle",
   "description": "A GNOME 50 shell extension that replaces the stock top panel with a three-island interaction bar.",
+  "settings-schema": "org.gnome.shell.extensions.gnomeisle",
   "shell-version": ["50"],
   "version": 1,
   "url": "https://example.com/gnomeisle"

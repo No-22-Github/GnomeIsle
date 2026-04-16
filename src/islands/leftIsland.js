@@ -14,6 +14,7 @@ export class LeftIsland {
         this._nativeIndicatorsActor = null;
         this._orbAnimationId = null;
         this._orbTick = 0;
+        this._appearanceStyles = null;
         this._mediaState = {
             sessionVisible: false,
             isPlaying: false,
@@ -147,6 +148,8 @@ export class LeftIsland {
         this._content.add_child(this._panelContext);
         this.actor.add_child(this._bubble);
         this.actor.add_child(this._content);
+
+        this._orbHitbox.connect('notify::hover', () => this._syncAppearance());
     }
 
     getWidth() {
@@ -199,6 +202,11 @@ export class LeftIsland {
             this._showPausedState();
     }
 
+    setAppearance(styles) {
+        this._appearanceStyles = styles;
+        this._syncAppearance();
+    }
+
     setNativeIndicatorsActor(actor) {
         if (this._nativeIndicatorsActor === actor)
             return;
@@ -228,6 +236,25 @@ export class LeftIsland {
     destroy() {
         this._stopOrbAnimation();
         this.clearNativeIndicatorsActor();
+    }
+
+    _syncAppearance() {
+        if (!this._appearanceStyles)
+            return;
+
+        const bubbleStyle = this._bubble.hover
+            ? this._appearanceStyles.islandHoverStyle
+            : this._appearanceStyles.islandStyle;
+        const orbStyle = this._orbHitbox.hover
+            ? this._appearanceStyles.islandHoverStyle
+            : this._appearanceStyles.islandStyle;
+
+        this._bubble.style = `min-height: ${this._metrics.islandVisualHeight}px; border-radius: ${this._metrics.islandBorderRadius}px; ${bubbleStyle}`;
+        this._orbBubble.style = `min-height: ${this._metrics.islandVisualHeight}px; min-width: ${this._metrics.islandVisualHeight}px; border-radius: ${this._metrics.islandBorderRadius}px; ${orbStyle}`;
+        this._orbIcon.style = this._appearanceStyles.textStyle;
+
+        for (const bar of this._waveBars)
+            bar.style = this._appearanceStyles.orbBarStyle;
     }
 
     _showWaveState() {

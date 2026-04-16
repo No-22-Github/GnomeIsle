@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.gnomeisle" path="/org/gnome/shell/extensions/gnomeisle/">
+    <key name="background-opacity" type="i">
+      <default>42</default>
+      <summary>Background opacity</summary>
+      <description>Controls top backdrop opacity from 0 to 100.</description>
+    </key>
+    <key name="bubble-opacity" type="i">
+      <default>88</default>
+      <summary>Bubble opacity</summary>
+      <description>Controls island bubble opacity from 0 to 100.</description>
+    </key>
+    <key name="color-scheme" type="s">
+      <default>'black'</default>
+      <summary>Theme color</summary>
+      <description>Temporary appearance theme color. Supported values are black and white.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -32,6 +32,7 @@ export class CenterIsland {
         this._onMediaPrevious = params.onMediaPrevious ?? null;
         this._onMediaPlayPause = params.onMediaPlayPause ?? null;
         this._onMediaNext = params.onMediaNext ?? null;
+        this._appearanceStyles = null;
         this._isActionable = false;
         this._nativeMenuActor = null;
         this._currentState = {
@@ -190,6 +191,7 @@ export class CenterIsland {
         this.actor.add_child(this._nativeMenuAnchorHolder);
         this.actor.add_child(this._coreBubble);
         this.actor.add_child(this._contextBubble);
+        this.actor.connect('notify::hover', () => this._syncAppearance());
     }
 
     getWidth() {
@@ -245,6 +247,11 @@ export class CenterIsland {
             parent.remove_child(actor);
 
         this._nativeMenuActor = null;
+    }
+
+    setAppearance(styles) {
+        this._appearanceStyles = styles;
+        this._syncAppearance();
     }
 
     setState(state) {
@@ -482,6 +489,7 @@ export class CenterIsland {
 
         this._syncMediaButtonState(this._previousButton, state.mediaCanGoPrevious);
         this._syncMediaButtonState(this._nextButton, state.mediaCanGoNext);
+        this._syncAppearance();
 
         this.actor.add_style_pseudo_class(state.mode);
         for (const pc of ['notification', 'media', 'clock']) {
@@ -494,6 +502,8 @@ export class CenterIsland {
         button.reactive = enabled;
         button.can_focus = enabled;
         button.opacity = enabled ? 255 : 92;
+        button.style = this._appearanceStyles?.mediaButtonStyle ?? '';
+        button._icon.style = this._appearanceStyles?.textStyle ?? '';
     }
 
     _isEquivalentState(state, target) {
@@ -524,5 +534,26 @@ export class CenterIsland {
 
         this._nativeMenuActor.set_position(0, 0);
         this._nativeMenuActor.set_size(width, this._metrics.islandHitboxHeight);
+    }
+
+    _syncAppearance() {
+        if (!this._appearanceStyles)
+            return;
+
+        const hovered = this.actor.hover && this._isActionable;
+        const coreStyle = hovered
+            ? this._appearanceStyles.islandHoverStyle
+            : this._appearanceStyles.islandStyle;
+        const contextStyle = hovered && this._currentState.contextVisible
+            ? this._appearanceStyles.contextHoverStyle
+            : this._appearanceStyles.contextStyle;
+
+        this._coreBubble.style = `min-height: ${this._metrics.islandVisualHeight}px; border-radius: ${this._metrics.islandBorderRadius}px; ${coreStyle}`;
+        this._contextBubble.style = `min-height: ${this._metrics.islandVisualHeight}px; border-radius: ${this._metrics.islandBorderRadius}px; ${contextStyle}`;
+        this._coreLabel.style = this._appearanceStyles.textStyle;
+        this._contextLabel.style = this._appearanceStyles.textStyle;
+        this._contextDetailLabel.style = this._appearanceStyles.mutedTextStyle;
+        this._syncMediaButtonState(this._previousButton, this._currentState.mediaCanGoPrevious);
+        this._syncMediaButtonState(this._nextButton, this._currentState.mediaCanGoNext);
     }
 }

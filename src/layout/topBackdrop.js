@@ -18,6 +18,10 @@ export class TopBackdrop {
         });
     }
 
+    setAppearance(styles) {
+        this.actor.style = styles.backdropStyle;
+    }
+
     setContent(actor) {
         this.actor.add_child(actor);
     }
